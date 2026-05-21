@@ -42,7 +42,7 @@ services:
     container_name: whisperx-api
     
     ports:
-      - "6999:6999"
+      - "6999:6999"  # Cambia el primer número para otro puerto (ej: "8000:6999")
     
     volumes:
       - ./audio:/audio
@@ -60,6 +60,14 @@ services:
               capabilities: [gpu]
     
     restart: unless-stopped
+```
+
+**Para usar otro puerto**, cambia la línea `ports`:
+
+```yaml
+ports:
+  - "8000:6999"  # Accesible en http://localhost:8000
+  # "Puerto_local:Puerto_contenedor"
 ```
 
 Luego crea `.env`:

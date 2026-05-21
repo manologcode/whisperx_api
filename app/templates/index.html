@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhisperX Transcriber</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 1.5rem;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+
+    .card-title {
+      color: #fff;
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-subtitle {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.875rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .upload-zone {
+      border: 2px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 1rem;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #a855f7;
+      background: rgba(168, 85, 247, 0.08);
+    }
+
+    .upload-zone.has-file {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.06);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .upload-text {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 0.95rem;
+    }
+
+    .upload-text strong {
+      color: #a855f7;
+    }
+
+    .upload-hint {
+      color: rgba(255, 255, 255, 0.35);
+      font-size: 0.8rem;
+      margin-top: 0.4rem;
+    }
+
+    .file-name {
+      color: #22c55e;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-top: 0.5rem;
+    }
+
+    .options {
+      display: flex;
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+
+    .options label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+
+    .options input, .options select {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 0.5rem;
+      padding: 0.4rem 0.6rem;
+      color: #fff;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .options select option {
+      background: #1e1b4b;
+    }
+
+    .options input[type="checkbox"] {
+      width: 1rem;
+      height: 1rem;
+      accent-color: #a855f7;
+    }
+
+    .btn {
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: 0.85rem;
+      border: none;
+      border-radius: 0.75rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: linear-gradient(135deg, #a855f7, #7c3aed);
+      color: #fff;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 25px -8px rgba(168, 85, 247, 0.5);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .progress-section {
+      margin-top: 1.5rem;
+      display: none;
+    }
+
+    .progress-section.visible {
+      display: block;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-status {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .progress-percent {
+      color: #a855f7;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 0.5rem;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #a855f7, #7c3aed);
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-message {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+    }
+
+    .result-section {
+      margin-top: 1.5rem;
+      display: none;
+    }
+
+    .result-section.visible {
+      display: block;
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .result-header h3 {
+      color: #22c55e;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .result-meta {
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 0.8rem;
+    }
+
+    .result-content {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .result-content::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .result-content::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .result-content::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+    }
+
+    .segment {
+      padding: 0.6rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .segment:last-child {
+      border-bottom: none;
+    }
+
+    .segment-speaker {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #a855f7;
+      background: rgba(168, 85, 247, 0.15);
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      margin-bottom: 0.25rem;
+    }
+
+    .segment-text {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .segment-time {
+      color: rgba(255, 255, 255, 0.3);
+      font-size: 0.7rem;
+      margin-left: 0.5rem;
+    }
+
+    .full-text {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .error-section {
+      margin-top: 1.5rem;
+      display: none;
+    }
+
+    .error-section.visible {
+      display: block;
+    }
+
+    .error-message {
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      border-radius: 0.75rem;
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #a855f7;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.4rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="card-title">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+        <line x1="8" y1="23" x2="16" y2="23"/>
+      </svg>
+      WhisperX Transcriber
+    </div>
+    <div class="card-subtitle">Sube un audio y obtén la transcripción con detección de hablantes</div>
+
+    <form id="uploadForm">
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" name="file" id="fileInput" accept="audio/*">
+        <div class="upload-icon">🎤</div>
+        <div class="upload-text">
+          Arrastra tu audio aquí o <strong>selecciona un archivo</strong>
+        </div>
+        <div class="upload-hint">MP3, WAV, M4A — máx 500 MB</div>
+        <div class="file-name" id="fileName"></div>
+      </div>
+
+      <div class="options">
+        <label>
+          Idioma
+          <select name="language" id="language">
+            <option value="es">Español</option>
+            <option value="en">Inglés</option>
+            <option value="fr">Francés</option>
+            <option value="de">Alemán</option>
+            <option value="it">Italiano</option>
+            <option value="pt">Portugués</option>
+            <option value="auto">Auto-detectar</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" name="diarize" id="diarize" checked>
+          Diarizar
+        </label>
+      </div>
+
+      <button type="submit" class="btn" id="submitBtn">
+        Transcribir
+      </button>
+    </form>
+
+    <div class="progress-section" id="progressSection">
+      <div class="progress-header">
+        <span class="progress-status" id="progressStatus">Procesando...</span>
+        <span class="progress-percent" id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-message" id="progressMessage"></div>
+    </div>
+
+    <div class="result-section" id="resultSection">
+      <div class="result-header">
+        <h3>✓ Transcripción completada</h3>
+        <span class="result-meta" id="resultMeta"></span>
+      </div>
+      <div class="result-content" id="resultContent"></div>
+    </div>
+
+    <div class="error-section" id="errorSection">
+      <div class="error-message" id="errorMessage"></div>
+    </div>
+  </div>
+
+  <script>
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileName = document.getElementById('fileName');
+    const form = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const progressSection = document.getElementById('progressSection');
+    const progressStatus = document.getElementById('progressStatus');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressFill = document.getElementById('progressFill');
+    const progressMessage = document.getElementById('progressMessage');
+    const resultSection = document.getElementById('resultSection');
+    const resultMeta = document.getElementById('resultMeta');
+    const resultContent = document.getElementById('resultContent');
+    const errorSection = document.getElementById('errorSection');
+    const errorMessage = document.getElementById('errorMessage');
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        uploadZone.classList.add('has-file');
+        fileName.textContent = fileInput.files[0].name;
+      } else {
+        uploadZone.classList.remove('has-file');
+        fileName.textContent = '';
+      }
+    });
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('dragover');
+    });
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('dragover');
+    });
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        uploadZone.classList.add('has-file');
+        fileName.textContent = e.dataTransfer.files[0].name;
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      if (!fileInput.files.length) return;
+
+      const formData = new FormData(form);
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner"></span> Subiendo...';
+
+      resultSection.classList.remove('visible');
+      errorSection.classList.remove('visible');
+      progressSection.classList.remove('visible');
+
+      try {
+        const res = await fetch('/transcribe', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.detail || 'Error al iniciar la tarea');
+
+        const taskId = data.task_id;
+        submitBtn.innerHTML = '<span class="spinner"></span> Procesando...';
+        progressSection.classList.add('visible');
+        pollStatus(taskId);
+
+      } catch (err) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Transcribir';
+        showError(err.message);
+      }
+    });
+
+    function pollStatus(taskId) {
+      fetch(`/status/${taskId}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.error) {
+            showError(data.error);
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Transcribir';
+            return;
+          }
+
+          progressStatus.textContent = data.message || data.status;
+          progressPercent.textContent = data.progress + '%';
+          progressFill.style.width = data.progress + '%';
+
+          if (data.status === 'completed') {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Transcribir';
+            progressStatus.textContent = '✓ Completado';
+            showResult(data.result);
+          } else if (data.status === 'error') {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Transcribir';
+            showError(data.error || 'Error desconocido');
+          } else {
+            setTimeout(() => pollStatus(taskId), 1500);
+          }
+        })
+        .catch(err => {
+          setTimeout(() => pollStatus(taskId), 2000);
+        });
+    }
+
+    function showResult(result) {
+      resultSection.classList.add('visible');
+
+      if (result.elapsed) {
+        const min = Math.floor(result.elapsed / 60);
+        const sec = Math.round(result.elapsed % 60);
+        resultMeta.textContent = min > 0 ? `${min}m ${sec}s` : `${sec}s`;
+      }
+
+      if (result.segments) {
+        let html = '';
+        for (const seg of result.segments) {
+          const start = formatTime(seg.start);
+          const end = formatTime(seg.end);
+          html += `
+            <div class="segment">
+              <div>
+                <span class="segment-speaker">${escHtml(seg.speaker)}</span>
+                <span class="segment-time">${start} → ${end}</span>
+              </div>
+              <div class="segment-text">${escHtml(seg.text)}</div>
+            </div>
+          `;
+        }
+        resultContent.innerHTML = html;
+      } else {
+        resultContent.innerHTML = `<div class="full-text">${escHtml(result.text || '')}</div>`;
+      }
+    }
+
+    function showError(msg) {
+      errorSection.classList.add('visible');
+      errorMessage.textContent = msg;
+    }
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = Math.floor(seconds % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function escHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

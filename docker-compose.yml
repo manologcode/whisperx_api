@@ -1,0 +1,25 @@
+services:
+  whisperx-api:
+    build: .
+    container_name: whisperx-api
+
+    ports:
+      - "6999:6999"
+
+    volumes:
+      - ./audio:/audio
+      - ./output:/output
+      - ./models:/models
+      - ./huggingface_cache:/root/.cache/huggingface
+
+    env_file: .env
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    restart: unless-stopped

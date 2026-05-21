@@ -1,5 +1,6 @@
 services:
   whisperx-api:
+    image: manologcode/whisperx-api
     build: .
     container_name: whisperx-api
 
@@ -8,7 +9,6 @@ services:
 
     volumes:
       - ./audio:/audio
-      - ./output:/output
       - ./models:/models
       - ./huggingface_cache:/root/.cache/huggingface
 

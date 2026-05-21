@@ -378,7 +378,8 @@
           </select>
         </label>
         <label>
-          <input type="checkbox" name="diarize" id="diarize" checked>
+          <input type="checkbox" id="diarize" checked>
+          <input type="hidden" name="diarize" id="diarizeHidden" value="true">
           Diarizar
         </label>
       </div>
@@ -404,6 +405,9 @@
         <h3>✓ Transcripción completada</h3>
         <span class="result-meta" id="resultMeta"></span>
       </div>
+      <button class="btn btn-secondary" id="downloadBtn" style="margin-top: 0.75rem; display: none;">
+        Descargar transcripción
+      </button>
       <div class="result-content" id="resultContent"></div>
     </div>
 
@@ -426,8 +430,15 @@
     const resultSection = document.getElementById('resultSection');
     const resultMeta = document.getElementById('resultMeta');
     const resultContent = document.getElementById('resultContent');
+    const diarizeCheck = document.getElementById('diarize');
+    const diarizeHidden = document.getElementById('diarizeHidden');
+    const downloadBtn = document.getElementById('downloadBtn');
     const errorSection = document.getElementById('errorSection');
     const errorMessage = document.getElementById('errorMessage');
+
+    diarizeCheck.addEventListener('change', () => {
+      diarizeHidden.value = diarizeCheck.checked ? 'true' : 'false';
+    });
 
     fileInput.addEventListener('change', () => {
       if (fileInput.files.length > 0) {
@@ -467,6 +478,7 @@
       submitBtn.innerHTML = '<span class="spinner"></span> Subiendo...';
 
       resultSection.classList.remove('visible');
+      downloadBtn.style.display = 'none';
       errorSection.classList.remove('visible');
       progressSection.classList.remove('visible');
 
@@ -521,7 +533,34 @@
         });
     }
 
+    let lastResult = null;
+
+    downloadBtn.addEventListener('click', () => {
+      if (!lastResult) return;
+      let text = '';
+      if (lastResult.segments) {
+        for (const seg of lastResult.segments) {
+          const start = formatTime(seg.start);
+          const end = formatTime(seg.end);
+          text += `[${seg.speaker}] ${start} → ${end}\n${seg.text}\n\n`;
+        }
+      } else {
+        text = lastResult.text || '';
+      }
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'transcripcion.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
     function showResult(result) {
+      lastResult = result;
+      downloadBtn.style.display = 'block';
       resultSection.classList.add('visible');
 
       if (result.elapsed) {

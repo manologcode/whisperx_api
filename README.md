@@ -25,8 +25,53 @@ cp .env-sample .env
 
 ## Uso
 
+### Opción 1: Desde repositorio
+
 ```bash
 docker compose up -d --build
+```
+
+### Opción 2: Desde imagen publicada (sin clonar)
+
+Crea un archivo `docker-compose.yml`:
+
+```yaml
+services:
+  whisperx-api:
+    image: manologcode/whisperx_api:latest
+    container_name: whisperx-api
+    
+    ports:
+      - "6999:6999"
+    
+    volumes:
+      - ./audio:/audio
+      - ./models:/models
+      - ./huggingface_cache:/root/.cache/huggingface
+    
+    env_file: .env
+    
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    
+    restart: unless-stopped
+```
+
+Luego crea `.env`:
+
+```bash
+cp .env-sample .env  # o crea manualmente con tus valores
+```
+
+Y ejecuta:
+
+```bash
+docker compose up -d
 ```
 
 ### Healthcheck

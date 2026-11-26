@@ -129,7 +129,11 @@ def process_audio(task_id: str, input_path: str, language: str, output: str, sta
 
 @app.get("/", response_class=HTMLResponse)
 def root(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {"model_name": MODEL_NAME, "device": DEVICE},
+    )
 
 @app.get("/health")
 def health():

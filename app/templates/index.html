@@ -168,6 +168,17 @@
       background: rgba(255, 255, 255, 0.15);
     }
 
+    .download-actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .download-actions .btn {
+      flex: 1;
+      width: auto;
+      margin-top: 0.75rem !important;
+    }
+
     .progress-section {
       margin-top: 1.5rem;
       display: none;
@@ -378,9 +389,12 @@
           </select>
         </label>
         <label>
-          <input type="checkbox" id="diarize" checked>
-          <input type="hidden" name="diarize" id="diarizeHidden" value="true">
-          Diarizar
+          Formato
+          <select name="output" id="output">
+            <option value="text" selected>Texto plano</option>
+            <option value="timestamps">Marcas de tiempo + texto</option>
+            <option value="speakers">Hablante + marcas + texto</option>
+          </select>
         </label>
       </div>
 
@@ -405,9 +419,14 @@
         <h3>✓ Transcripción completada</h3>
         <span class="result-meta" id="resultMeta"></span>
       </div>
-      <button class="btn btn-secondary" id="downloadBtn" style="margin-top: 0.75rem; display: none;">
-        Descargar transcripción
-      </button>
+      <div class="download-actions">
+        <button class="btn btn-secondary" id="downloadJsonBtn" style="margin-top: 0.75rem; display: none;">
+          Descargar JSON
+        </button>
+        <button class="btn btn-secondary" id="downloadTxtBtn" style="margin-top: 0.75rem; display: none;">
+          Descargar TXT
+        </button>
+      </div>
       <div class="result-content" id="resultContent"></div>
     </div>
 
@@ -430,15 +449,10 @@
     const resultSection = document.getElementById('resultSection');
     const resultMeta = document.getElementById('resultMeta');
     const resultContent = document.getElementById('resultContent');
-    const diarizeCheck = document.getElementById('diarize');
-    const diarizeHidden = document.getElementById('diarizeHidden');
-    const downloadBtn = document.getElementById('downloadBtn');
+    const downloadJsonBtn = document.getElementById('downloadJsonBtn');
+    const downloadTxtBtn = document.getElementById('downloadTxtBtn');
     const errorSection = document.getElementById('errorSection');
     const errorMessage = document.getElementById('errorMessage');
-
-    diarizeCheck.addEventListener('change', () => {
-      diarizeHidden.value = diarizeCheck.checked ? 'true' : 'false';
-    });
 
     fileInput.addEventListener('change', () => {
       if (fileInput.files.length > 0) {
@@ -478,7 +492,8 @@
       submitBtn.innerHTML = '<span class="spinner"></span> Subiendo...';
 
       resultSection.classList.remove('visible');
-      downloadBtn.style.display = 'none';
+      downloadJsonBtn.style.display = 'none';
+      downloadTxtBtn.style.display = 'none';
       errorSection.classList.remove('visible');
       progressSection.classList.remove('visible');
 
@@ -535,32 +550,49 @@
 
     let lastResult = null;
 
-    downloadBtn.addEventListener('click', () => {
+    downloadJsonBtn.addEventListener('click', () => {
+      if (!lastResult) return;
+      const blob = new Blob(
+        [JSON.stringify(lastResult, null, 2)],
+        { type: 'application/json;charset=utf-8' }
+      );
+      triggerDownload(blob, 'transcripcion.json');
+    });
+
+    downloadTxtBtn.addEventListener('click', () => {
       if (!lastResult) return;
       let text = '';
       if (lastResult.segments) {
         for (const seg of lastResult.segments) {
-          const start = formatTime(seg.start);
-          const end = formatTime(seg.end);
-          text += `[${seg.speaker}] ${start} → ${end}\n${seg.text}\n\n`;
+          const parts = [];
+          if (seg.speaker) parts.push(`[${seg.speaker}]`);
+          if (seg.start !== undefined && seg.end !== undefined) {
+            parts.push(`${formatTime(seg.start)} → ${formatTime(seg.end)}`);
+          }
+          text += `${parts.join(' ')}\n${seg.text}\n\n`;
         }
       } else {
         text = lastResult.text || '';
       }
       const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      triggerDownload(blob, 'transcripcion.txt');
+    });
+
+    function triggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'transcripcion.txt';
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    });
+    }
 
     function showResult(result) {
       lastResult = result;
-      downloadBtn.style.display = 'block';
+      downloadJsonBtn.style.display = 'block';
+      downloadTxtBtn.style.display = 'block';
       resultSection.classList.add('visible');
 
       if (result.elapsed) {
@@ -572,14 +604,16 @@
       if (result.segments) {
         let html = '';
         for (const seg of result.segments) {
-          const start = formatTime(seg.start);
-          const end = formatTime(seg.end);
+          let meta = '';
+          if (seg.speaker) {
+            meta += `<span class="segment-speaker">${escHtml(seg.speaker)}</span>`;
+          }
+          if (seg.start !== undefined && seg.end !== undefined) {
+            meta += `<span class="segment-time">${formatTime(seg.start)} → ${formatTime(seg.end)}</span>`;
+          }
           html += `
             <div class="segment">
-              <div>
-                <span class="segment-speaker">${escHtml(seg.speaker)}</span>
-                <span class="segment-time">${start} → ${end}</span>
-              </div>
+              ${meta ? `<div>${meta}</div>` : ''}
               <div class="segment-text">${escHtml(seg.text)}</div>
             </div>
           `;

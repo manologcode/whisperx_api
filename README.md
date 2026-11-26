@@ -104,9 +104,17 @@ curl http://localhost:6999/status/abc-123
 ```
 
 ```bash
-# Sin diarización (ahorra VRAM)
+# Texto plano (por defecto, sin marcas de tiempo)
 curl -X POST http://localhost:6999/transcribe \
-  -F "file=@audio.mp3" -F "diarize=false"
+  -F "file=@audio.mp3" -F "output=text"
+
+# Marcas de tiempo + texto (sin diarización)
+curl -X POST http://localhost:6999/transcribe \
+  -F "file=@audio.mp3" -F "output=timestamps"
+
+# Hablante + marcas de tiempo + texto (diarización)
+curl -X POST http://localhost:6999/transcribe \
+  -F "file=@audio.mp3" -F "output=speakers"
 
 # Idioma específico (default: es)
 curl -X POST http://localhost:6999/transcribe \
@@ -121,9 +129,27 @@ curl -X POST http://localhost:6999/transcribe \
 |------------|---------|-------------|
 | `file`     | —       | Archivo de audio (mp3, wav, m4a, etc.) |
 | `language` | `"es"`  | Código ISO del idioma |
-| `diarize`  | `true`  | Activar/desactivar detección de hablantes |
+| `output`   | `"text"`| Formato de resultado: `text`, `timestamps` o `speakers` |
+| `diarize`  | —       | Alias antiguo: `true` → `speakers`, `false` → `text` |
 
 Devuelve un `task_id` para consultar el progreso.
+
+Formatos de `result`:
+
+```jsonc
+// output=text
+{ "language": "es", "text": "...", "elapsed": 12.3 }
+
+// output=timestamps
+{ "language": "es", "segments": [
+  { "start": 0.0, "end": 2.5, "text": "..." }
+], "elapsed": 12.3 }
+
+// output=speakers
+{ "language": "es", "segments": [
+  { "speaker": "SPEAKER_00", "start": 0.0, "end": 2.5, "text": "..." }
+], "elapsed": 12.3 }
+```
 
 ### `GET /status/{task_id}`
 

@@ -1,6 +1,6 @@
 services:
   whisperx-api:
-    image: manologcode/whisperx-api
+    image: manologcode/whisperx_api:latest
     build: .
     container_name: whisperx-api
 

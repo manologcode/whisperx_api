@@ -17,6 +17,8 @@ MODEL_NAME = os.getenv("WHISPER_MODEL", "large-v3")
 COMPUTE_TYPE = os.getenv("COMPUTE_TYPE", "int8")
 HF_TOKEN = os.getenv("HF_TOKEN")
 
+OUTPUT_MODES = {"text", "timestamps", "speakers"}
+
 print("Cargando modelo WhisperX...")
 
 model = whisperx.load_model(
@@ -42,7 +44,7 @@ def update_task(task_id: str, status: str, progress: int, message: str, result=N
             t["error"] = error
 
 
-def process_audio(task_id: str, input_path: str, language: str, diarize: bool, start_time: float):
+def process_audio(task_id: str, input_path: str, language: str, output: str, start_time: float):
     try:
         update_task(task_id, "processing", 5, "Cargando audio...")
         audio = whisperx.load_audio(input_path)
@@ -63,7 +65,8 @@ def process_audio(task_id: str, input_path: str, language: str, diarize: bool, s
             DEVICE
         )
 
-        if diarize:
+        do_diarize = output == "speakers"
+        if do_diarize:
             update_task(task_id, "processing", 60, "Inicializando diarización...")
             diarize_model = DiarizationPipeline(
                 token=HF_TOKEN,
@@ -77,23 +80,46 @@ def process_audio(task_id: str, input_path: str, language: str, diarize: bool, s
                 result
             )
 
+        update_task(task_id, "processing", 95, "Preparando resultado...")
         elapsed = round(time.time() - start_time, 2)
         os.remove(input_path)
 
-        if not diarize:
-            full_text = " ".join(s["text"] for s in result["segments"])
-            output = {"language": result.get("language"), "text": full_text, "elapsed": elapsed}
+        if output == "text":
+            full_text = " ".join(s["text"] for s in result["segments"]).strip()
+            payload = {
+                "language": result.get("language"),
+                "text": full_text,
+                "elapsed": elapsed
+            }
+        elif output == "timestamps":
+            payload = {
+                "language": result.get("language"),
+                "segments": [
+                    {
+                        "start": segment["start"],
+                        "end": segment["end"],
+                        "text": segment["text"]
+                    }
+                    for segment in result["segments"]
+                ],
+                "elapsed": elapsed
+            }
         else:
-            output = {"language": result.get("language"), "segments": [], "elapsed": elapsed}
-            for segment in result["segments"]:
-                output["segments"].append({
-                    "speaker": segment.get("speaker", "UNKNOWN"),
-                    "start": segment["start"],
-                    "end": segment["end"],
-                    "text": segment["text"]
-                })
+            payload = {
+                "language": result.get("language"),
+                "segments": [
+                    {
+                        "speaker": segment.get("speaker", "UNKNOWN"),
+                        "start": segment["start"],
+                        "end": segment["end"],
+                        "text": segment["text"]
+                    }
+                    for segment in result["segments"]
+                ],
+                "elapsed": elapsed
+            }
 
-        update_task(task_id, "completed", 100, "Completado", result=output)
+        update_task(task_id, "completed", 100, "Completado", result=payload)
 
     except Exception as e:
         if os.path.exists(input_path):
@@ -118,8 +144,22 @@ def health():
 async def transcribe(
     file: UploadFile = File(...),
     language: str = Form("es"),
-    diarize: bool = Form(True),
+    output: str | None = Form(None),
+    diarize: bool | None = Form(None),
 ):
+    if output is None:
+        if diarize is None:
+            output = "text"
+        else:
+            output = "speakers" if diarize else "text"
+    if output not in OUTPUT_MODES:
+        return JSONResponse(
+            content={
+                "error": f"output inválido: '{output}'. Usa: text, timestamps o speakers."
+            },
+            status_code=422,
+        )
+
     task_id = str(uuid.uuid4())
     input_path = f"/audio/{task_id}_{file.filename}"
     start_time = time.time()
@@ -136,10 +176,10 @@ async def transcribe(
     with open(input_path, "wb") as buffer:
         buffer.write(await file.read())
 
-    thread = threading.Thread(target=process_audio, args=(task_id, input_path, language, diarize, start_time))
+    thread = threading.Thread(target=process_audio, args=(task_id, input_path, language, output, start_time))
     thread.start()
 
-    return {"task_id": task_id, "status": "queued"}
+    return {"task_id": task_id, "status": "queued", "output": output}
 
 
 @app.get("/status/{task_id}")

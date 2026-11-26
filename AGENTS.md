@@ -56,5 +56,5 @@ ssh manolog@192.168.1.69 "cd ~/services/whisperx_api && docker compose up -d --b
 | `/` | GET | HTML frontend (Jinja2) |
 | `/health` | GET | JSON healthcheck |
 | `/docs` | GET | Swagger UI |
-| `/transcribe` | POST | Multipart: `file`, `language` (default `es`), `diarize` (default `true`) |
+| `/transcribe` | POST | Multipart: `file`, `language` (default `es`), `output` (default `text`; `text`/`timestamps`/`speakers`) |
 | `/status/{task_id}` | GET | Poll progress |
